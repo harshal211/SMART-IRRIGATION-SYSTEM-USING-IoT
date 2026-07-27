@@ -1,0 +1,97 @@
+#define BLYNK_TEMPLATE_ID "TMPL3Eaz1RL4q"
+#define BLYNK_TEMPLATE_NAME "Soil Moisture Monitoring"
+#define BLYNK_AUTH_TOKEN "X48l4SlY9nExTsL9--ARvvj9DsjGuTGs"
+
+#define BLYNK_PRINT Serial
+
+#include <WiFi.h>
+#include <WiFiClient.h>
+#include <BlynkSimpleEsp32.h>
+
+char ssid[] = "Harshal Gangrade";
+char pass[] = "sunzaraaa";
+
+#define SOIL_PIN 34
+#define RELAY_PIN 26
+
+BlynkTimer timer;
+
+bool manualMode = false;
+bool notificationSent = false;
+
+// Manual Pump Control
+BLYNK_WRITE(V3)
+{
+  int value = param.asInt();
+
+  if (value == 1)
+  {
+    manualMode = true;
+    digitalWrite(RELAY_PIN, LOW);
+  }
+  else
+  {
+    manualMode = false;
+  }
+}
+
+void sendData()
+{
+  int moisture = analogRead(SOIL_PIN);
+
+  Serial.print("Moisture Value: ");
+  Serial.println(moisture);
+
+  // Moisture Value
+  Blynk.virtualWrite(V1, moisture);
+
+  if (!manualMode)
+  {
+    if (moisture > 2300)
+    {
+      digitalWrite(RELAY_PIN, LOW);
+
+      Blynk.virtualWrite(V2, 255);
+      Blynk.virtualWrite(V0, "DRY SOIL");
+
+      Serial.println("DRY SOIL");
+      Serial.println("Pump ON");
+
+      if (!notificationSent)
+      {
+        Blynk.logEvent("dry_soil", "⚠️ Soil is Dry! Pump Turned ON");
+        notificationSent = true;
+      }
+    }
+    else
+    {
+      digitalWrite(RELAY_PIN, HIGH);
+
+      Blynk.virtualWrite(V2, 0);
+      Blynk.virtualWrite(V0, "WET SOIL");
+
+      Serial.println("WET SOIL");
+      Serial.println("Pump OFF");
+
+      notificationSent = false;
+    }
+  }
+}
+
+void setup()
+{
+  Serial.begin(115200);
+
+  pinMode(RELAY_PIN, OUTPUT);
+  digitalWrite(RELAY_PIN, HIGH);
+
+  Blynk.begin(BLYNK_AUTH_TOKEN, ssid, pass);
+
+  timer.setInterval(1000L, sendData);
+}
+
+void loop()
+{
+  Blynk.run();
+  timer.run();
+}
